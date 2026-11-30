@@ -3,11 +3,6 @@
 #include <memory>
 #include <stdexcept>
 
-#include "core/exact/exact.hpp"
-#include "core/ivf/ivfflat.hpp"
-#include "core/ivf/ivfpq.hpp"
-#include "core/lsh/hypercube.hpp"
-#include "core/lsh/lsh.hpp"
 #include "pipeline/cli/cli.hpp"
 #include "pipeline/dataset/database.hpp"
 #include "pipeline/dataset/split.hpp"
@@ -20,19 +15,6 @@ using Clock = std::chrono::steady_clock;
 
 double msSince(Clock::time_point t0) {
     return std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
-}
-
-// Φτιάχνει τη μέθοδο αναζήτησης που επιλέχθηκε, με τις παραμέτρους της
-std::unique_ptr<SearchIndex> makeIndex(const Options& o) {
-    switch (o.method) {
-        case Method::Exact: return std::make_unique<ExactSearch>();
-        case Method::LSH: return std::make_unique<LSHIndex>(o.lsh);
-        case Method::Hypercube: return std::make_unique<HypercubeIndex>(o.cube);
-        case Method::IVFFlat: return std::make_unique<IVFFlatIndex>(o.ivfflat);
-        case Method::IVFPQ: return std::make_unique<IVFPQIndex>(o.ivfpq);
-        case Method::None: break;
-    }
-    throw std::runtime_error("no search method selected");
 }
 
 // Τυπώνει μία γραμμή με τους μέσους όρους στο stderr

@@ -12,29 +12,23 @@ EIGEN_CFLAGS := $(patsubst -I%,-isystem %,$(shell pkg-config --cflags eigen3))
 CXXFLAGS     += $(EIGEN_CFLAGS)
 
 CORE_SRC := $(wildcard src/core/*/*.cpp)
-PIPE_SRC := $(wildcard src/pipeline/*/*.cpp) src/main.cpp
+PIPE_SRC := $(wildcard src/pipeline/*/*.cpp)
 CORE_OBJ := $(CORE_SRC:src/%.cpp=build/%.o)
 PIPE_OBJ := $(PIPE_SRC:src/%.cpp=build/%.o)
 
-.PHONY: all test clean
+.PHONY: all clean
 
-all: search
+all: search verify
 
-search: $(CORE_OBJ) $(PIPE_OBJ)
+# 1η εργασία
+search: $(CORE_OBJ) $(PIPE_OBJ) build/main.o
 	$(CXX) $(CXXFLAGS) -o $@ $^ $(OPENCV_LIBS)
 
-# The core has no OpenCV dependency, so its tests build without it.
-test_core: $(CORE_OBJ) build/tests/test_core.o
-	$(CXX) $(CXXFLAGS) -o $@ $^
-
-test: test_core
-	./test_core
+# 2η εργασία: αναζήτηση C υποψηφίων και γεωμετρική επαλήθευση
+verify: $(CORE_OBJ) $(PIPE_OBJ) build/verify.o
+	$(CXX) $(CXXFLAGS) -o $@ $^ $(OPENCV_LIBS)
 
 build/core/%.o: src/core/%.cpp
-	@mkdir -p $(dir $@)
-	$(CXX) $(CXXFLAGS) -c $< -o $@
-
-build/tests/%.o: tests/%.cpp
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
@@ -43,6 +37,6 @@ build/%.o: src/%.cpp
 	$(CXX) $(CXXFLAGS) $(OPENCV_CFLAGS) -c $< -o $@
 
 clean:
-	rm -rf build search test_core
+	rm -rf build search verify
 
 -include $(wildcard build/*.d build/*/*.d build/*/*/*.d)

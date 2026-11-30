@@ -4,6 +4,8 @@ cache/
 build/
 *.o
 search
+verify
+test_geometry
 /hpatches
 /mirflickr
 /split.txt
