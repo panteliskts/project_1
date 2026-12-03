@@ -107,6 +107,7 @@ Options parseArgs(int argc, char** argv, bool verify) {
     if (o.D > 0 && o.mirDir.empty()) throw std::runtime_error("-mir is required when D > 0");
     if (o.vocab < 1 || o.S < 1 || o.D < 0) throw std::runtime_error("-vocab and -S must be positive, -D non-negative");
     if (o.method == Method::None) throw std::runtime_error("choose a method: -exact, -lsh, -hypercube, -ivfflat or -ivfpq");
+    // Έλεγχοι για τις παραμέτρους του ./verify
     if (verify) {
         if ((o.method == Method::IVFFlat || o.method == Method::IVFPQ) && o.ivfflat.kclusters <= 0)
             throw std::runtime_error("-kclusters is required for -ivfflat and -ivfpq");
@@ -119,6 +120,7 @@ Options parseArgs(int argc, char** argv, bool verify) {
     return o;
 }
 
+// Κοινή για ./search και ./verify, γι' αυτό μεταφέρθηκε εδώ από το main.cpp
 std::unique_ptr<SearchIndex> makeIndex(const Options& o) {
     switch (o.method) {
         case Method::Exact: return std::make_unique<ExactSearch>();

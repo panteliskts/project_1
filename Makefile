@@ -25,7 +25,7 @@ search: $(CORE_OBJ) $(PIPE_OBJ) build/main.o
 	$(CXX) $(CXXFLAGS) -o $@ $^ $(OPENCV_LIBS)
 
 # 2η εργασία: αναζήτηση C υποψηφίων και γεωμετρική επαλήθευση
-verify: $(CORE_OBJ) $(PIPE_OBJ) build/verify.o
+verify: $(CORE_OBJ) $(PIPE_OBJ) build/project2/verify.o
 	$(CXX) $(CXXFLAGS) -o $@ $^ $(OPENCV_LIBS)
 
 build/core/%.o: src/core/%.cpp
@@ -33,6 +33,10 @@ build/core/%.o: src/core/%.cpp
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 build/%.o: src/%.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) $(OPENCV_CFLAGS) -c $< -o $@
+
+build/project2/%.o: project2/%.cpp
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $(OPENCV_CFLAGS) -c $< -o $@
 

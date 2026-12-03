@@ -19,20 +19,23 @@ namespace {
 
 using Clock = std::chrono::steady_clock;
 
+// Χρόνος σε ms από το t0
 double msSince(Clock::time_point t0) {
     return std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
 }
 
+// Το αποτέλεσμα της επαλήθευσης ενός υποψηφίου
 struct Check {
-    int base;          
-    int rank;          
-    int matches;       
+    int base;          // θέση στη βάση
+    int rank;          // θέση στην αρχική κατάταξη
+    int matches;       // αποδεκτά SIFT matches
     RansacResult ransac;
 };
 
+// Ακρίβεια των ομογραφιών στα σχετικά ζεύγη
 struct HomographyStats {
     int valid = 0;
-    int accurate = 0;      
+    int accurate = 0;      // corner error κάτω από 5 px
     double errorSum = 0.0;
 };
 
@@ -51,13 +54,15 @@ int main(int argc, char** argv) {
 
         const int nq = col.queries.n;
         std::vector<std::vector<Neighbor>> candidates(nq);
-        std::vector<QueryResult> before(nq), after(nq);  
+        // Στάδιο 1: οι C υποψήφιοι κάθε query, μετράει μόνο η search()
+        std::vector<QueryResult> before(nq), after(nq);  // μετρικές και χρόνοι πριν και μετά
         for (int q = 0; q < nq; ++q) {
             Clock::time_point t0 = Clock::now();
             candidates[q] = index->search(col.queries.row(q), opt.C);
             before[q].ms = msSince(t0);
         }
 
+        // Keypoints μόνο για τα queries και για όσες εικόνες είναι σε κάποια λίστα υποψηφίων, πριν τη χρονομέτρηση
         std::vector<std::string> paths = col.queryPaths;
         std::vector<int> featureOf(col.base.n, -1);
         for (const std::vector<Neighbor>& list : candidates)
@@ -74,6 +79,7 @@ int main(int argc, char** argv) {
         if (!out) throw std::runtime_error("cannot write output file " + opt.outFile);
         out << std::fixed << std::setprecision(4) << method << "\n";
 
+        // Στάδιο 2: matching και RANSAC για κάθε υποψήφιο και επανακατάταξη, μετράει στον χρόνο επαλήθευσης
         std::vector<HomographyStats> stats(nq);
         for (int q = 0; q < nq; ++q) {
             const ImageFeatures& qf = features[q];
@@ -89,16 +95,19 @@ int main(int argc, char** argv) {
                     dst.push_back(f.points[m.i]);
                 }
                 RansacParams params = opt.ransac;
+                // Δικό του seed για κάθε ζεύγος (query, εικόνα), ώστε να μην εξαρτάται από τη σειρά ή το C
                 params.seed = mix64(opt.seed) ^ mix64((uint64_t(q) << 32) | uint64_t(base));
                 checks.push_back({base, r, int(matches.size()), ransacHomography(src, dst, params)});
             }
 
+            // Κατά inliers (ή matches), μετά μικρότερο διάμεσο σφάλμα, μετά αρχική θέση
             auto key = [&](const Check& c) {
                 return std::make_tuple(-(opt.byMatches ? c.matches : c.ransac.inliers), c.ransac.medianError, c.rank);
             };
             std::sort(checks.begin(), checks.end(), [&](const Check& a, const Check& b) { return key(a) < key(b); });
             after[q].ms = msSince(t0);
 
+            // Έξοδος στη μορφή της εκφώνησης: οι 10 πρώτες θέσεις πριν και μετά
             const std::string& seq = col.querySeqs[q];
             out << "Query: " << seq << "\nCandidates: " << candidates[q].size() << "\n";
             std::vector<bool> relBefore, relAfter;
@@ -126,6 +135,7 @@ int main(int argc, char** argv) {
                     << label << "-AP@10: " << m.ap10 << "\n";
             out << "\n";
 
+            // Για τα σχετικά ζεύγη με έγκυρη H, σύγκριση με την H_1_j του HPatches
             for (const Check& c : checks) {
                 if (col.baseQuery[c.base] != q || !c.ransac.valid) continue;
                 const std::string& id = col.baseIds[c.base];
@@ -134,7 +144,7 @@ int main(int argc, char** argv) {
                 for (int i = 0; i < 9; ++i)
                     if (!(in >> Hgt(i / 3, i % 3))) throw std::runtime_error("cannot read the homography of " + id);
                 double err = cornerError(c.ransac.H, Hgt, qf.width, qf.height);
-                if (!std::isfinite(err)) continue;  
+                if (!std::isfinite(err)) continue;  // δεν μετράει ως έγκυρη
                 ++stats[q].valid;
                 stats[q].accurate += err < 5.0;
                 stats[q].errorSum += err;
@@ -146,6 +156,7 @@ int main(int argc, char** argv) {
                     col.mirflickrCount, opt.C, opt.rho, opt.ransac.tau, opt.ransac.maxIters, opt.ransac.p,
                     int(opt.ransac.adaptive));
 
+        // Μέσοι όροι συνολικά και ανά τύπο ακολουθίας. Παρονομαστής των ποσοστών: όλα τα σχετικά ζεύγη, 5 ανά query
         for (const char* part : {"all", "illumination", "viewpoint"}) {
             auto keep = [part](const QueryResult& r) {
                 return part[0] == 'a' || isIllumination(r.sequence) == (part[0] == 'i');
@@ -164,6 +175,7 @@ int main(int argc, char** argv) {
                         b.queries, b.map10, a.map10, b.recall5, a.recall5, b.recall10, a.recall10);
             std::printf("  %-13s valid H %.4f  accurate(<5px) %.4f  corner error %.4f px  time %.3f + %.3f = %.3f ms\n",
                         "", validRate, accurateRate, cornerErr, b.ms, a.ms, b.ms + a.ms);
+            // Στο αρχείο εξόδου μόνο οι συνολικοί μέσοι όροι
             if (part[0] != 'a') continue;
             out << "MeanBeforeRecall@5: " << b.recall5 << "\nMeanBeforeRecall@10: " << b.recall10
                 << "\nMeanBeforeMAP@10: " << b.map10 << "\nMeanAfterRecall@5: " << a.recall5

@@ -32,16 +32,18 @@ struct Options {
     IVFFlatParams ivfflat;
     IVFPQParams ivfpq;
 
-
-    int C = 50;                 
-    double rho = 0.8;           
-    RansacParams ransac;        
-    bool byMatches = false;     
+    // Μόνο για το ./verify
+    int C = 50;                 // -C
+    double rho = 0.8;           // -rho
+    RansacParams ransac;        // -tau, -T, -p, -adaptive
+    bool byMatches = false;     // -rerank matches
 };
 
-
+// Διαβάζει τις παραμέτρους. Με verify = true δέχεται και ελέγχει και αυτές του ./verify
 Options parseArgs(int argc, char** argv, bool verify = false);
 
+// Το μήνυμα χρήσης του ./search ή του ./verify
 std::string usage(bool verify = false);
 
+// Φτιάχνει τη μέθοδο αναζήτησης που επιλέχθηκε, με τις παραμέτρους της
 std::unique_ptr<SearchIndex> makeIndex(const Options& o);

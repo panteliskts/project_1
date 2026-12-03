@@ -1,12 +1,15 @@
 .DS_Store
+.vscode/
 data/
 cache/
 build/
 *.o
 search
 verify
-test_geometry
 /hpatches
 /mirflickr
 /split.txt
-results/runs/
+scripts/
+project2/results/
+project2/report/*
+!project2/report/report.pdf

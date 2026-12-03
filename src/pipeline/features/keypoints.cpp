@@ -16,8 +16,11 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// Κρατάμε τα 2000 ισχυρότερα keypoints, αλλιώς το matching γίνεται πολύ αργό
 const int kMaxKeypoints = 2000;
 
+// SIFT σε μία εικόνα, σε πίνακα 130 στηλών ώστε να αποθηκεύεται με τις συναρτήσεις cache της 1ης εργασίας.
+// Γραμμή 0: πλάτος και ύψος. Κάθε επόμενη γραμμή: x, y και οι 128 τιμές του descriptor
 bool extract(const std::string& path, Dataset& table) {
     cv::Mat image = cv::imread(path, cv::IMREAD_GRAYSCALE);
     if (image.empty()) return false;
@@ -36,6 +39,7 @@ bool extract(const std::string& path, Dataset& table) {
     return true;
 }
 
+// Το αντίστροφο του extract
 ImageFeatures unpack(const Dataset& table) {
     ImageFeatures f;
     f.width = int(table.row(0)[0]);
@@ -52,11 +56,14 @@ ImageFeatures unpack(const Dataset& table) {
 } 
 
 std::vector<ImageFeatures> loadOrExtractFeatures(const std::vector<std::string>& paths, const std::string& cacheDir) {
+    // Τα νήματα τα ελέγχει το parallelFor, όχι η OpenCV
     cv::setNumThreads(0);
     std::string dir = cacheDir.empty() ? "" : cacheDir + "/sift" + std::to_string(kMaxKeypoints);
     if (!dir.empty()) fs::create_directories(dir);
     std::vector<ImageFeatures> features(paths.size());
     std::vector<char> ok(paths.size(), 1);
+    // Ένα αρχείο ανά εικόνα, με όνομα το hash της απόλυτης διαδρομής της. Λίγα νήματα, γιατί το SIFT στις
+    // μεγάλες εικόνες του HPatches θέλει πολλή μνήμη
     parallelFor(0, int(paths.size()), [&](int i) {
         std::string file = dir + "/" + std::to_string(std::hash<std::string>()(fs::weakly_canonical(paths[i]).string()));
         Dataset table;
